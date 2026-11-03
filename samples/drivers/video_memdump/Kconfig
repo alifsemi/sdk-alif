@@ -1,0 +1,54 @@
+# Copyright (C) Alif Semiconductor - All Rights Reserved.
+# Use, distribution and modification of this code is permitted under the
+# terms stated in the Alif Semiconductor Software License Agreement
+#
+# You should have received a copy of the Alif Semiconductor Software
+# License Agreement with this file. If not, please write to:
+# contact@alifsemi.com, or visit: https://alifsemi.com/license
+#
+# Copyright (C) 2026 Alif Semiconductor
+# SPDX-License-Identifier: Apache-2.0
+
+config VIDEO_MEMDUMP_HEX_CONSOLE
+	bool "Dump each captured JPEG as framed hex over the console"
+	default y
+	help
+	  After every capture, print the whole JPEG as hex between
+	  "==JPEG_BEGIN size=N==" / "==JPEG_END==" markers so it can be
+	  extracted from the serial log and reconstructed on the host.
+	  Disable to only log the buffer address/size (dump via debugger)
+	  and skip the slow full-frame hex print.
+
+config VIDEO_MEMDUMP_DEEP_SLEEP
+	bool "Enter deep sleep between captures"
+	help
+	  Use case 1. After a capture and its dump the system clock is lowered
+	  to 9.6 MHz. When VIDEO_MEMDUMP_DEEP_SLEEP_DELAY has passed without an
+	  SW2 press, the SoC enters SOFT_OFF deep sleep. SW2 wakes it with a
+	  reset, which restores 76.8 MHz, initializes the sensor again and runs
+	  the warm-up frames before the capture.
+	  A press during the delay only switches the clock back to 76.8 MHz, which
+	  is much faster than a wakeup.
+	  When disabled (use case 2) the sensor stays initialized and the system
+	  idles at 9.6 MHz until SW2 is pressed.
+
+config VIDEO_MEMDUMP_DEEP_SLEEP_DELAY
+	int "Seconds at the low clock before entering deep sleep"
+	depends on VIDEO_MEMDUMP_DEEP_SLEEP
+	range 0 3600
+	default 5
+	help
+	  How long the system waits at the low clock for a new SW2 press after a
+	  capture, before it goes back to deep sleep.
+
+config VIDEO_MEMDUMP_WARMUP_FRAMES
+	int "Discarded sensor frames after the sensor init"
+	range 0 10
+	default 4
+	help
+	  The OV5640 auto gain starts low, so the first frame after the sensor
+	  init is dark. This many frames are captured and thrown away once after
+	  each boot (every deep sleep wakeup is a boot) before the real capture.
+	  Each frame costs about 0.2 s. Set 0 to skip the warm-up.
+
+source "Kconfig.zephyr"
