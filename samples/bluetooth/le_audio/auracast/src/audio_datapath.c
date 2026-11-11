@@ -151,7 +151,8 @@ int audio_datapath_create_source(struct audio_datapath_config const *const cfg)
 	}
 
 #if ENCODER_DEBUG
-	ret = audio_encoder_register_cb(env.encoder, on_encoder_frame_complete, NULL);
+	int ret = audio_encoder_register_cb(env.encoder, on_encoder_frame_complete, NULL);
+
 	if (ret) {
 		LOG_ERR("Failed to register encoder cb for stats, err %d", ret);
 		return ret;
@@ -246,7 +247,8 @@ int audio_datapath_create_sink(struct audio_datapath_config const *const cfg)
 	}
 
 #if DECODER_DEBUG
-	ret = audio_decoder_register_cb(env.decoder, print_sdus, NULL);
+	int ret = audio_decoder_register_cb(env.decoder, print_sdus, NULL);
+
 	if (ret != 0) {
 		LOG_ERR("Failed to register decoder cb, err %d", ret);
 		return ret;
