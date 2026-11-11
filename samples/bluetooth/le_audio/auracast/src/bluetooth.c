@@ -976,6 +976,11 @@ int auracast_codec_config_from_name(const char *codec, uint32_t *octets_per_fram
 
 K_QUEUE_DEFINE(ble_cmd_queue);
 
+struct ble_cmd {
+	void *fifo_reserved; /* k_queue links items through their first word */
+	struct startup_params params;
+};
+
 int execute_shell_command(struct startup_params msg)
 {
 	if (msg.cmd >= COMMAND_MAX) {
@@ -983,16 +988,16 @@ int execute_shell_command(struct startup_params msg)
 		return -EINVAL;
 	}
 
-	struct startup_params *p_msg = (struct startup_params *)malloc(sizeof(*p_msg));
+	struct ble_cmd *p_cmd = (struct ble_cmd *)malloc(sizeof(*p_cmd));
 
-	if (!p_msg) {
+	if (!p_cmd) {
 		LOG_ERR("Failed to allocate memory for command");
 		return -ENOMEM;
 	}
 
-	*p_msg = msg;
+	p_cmd->params = msg;
 
-	k_queue_append(&ble_cmd_queue, p_msg);
+	k_queue_append(&ble_cmd_queue, p_cmd);
 	return 0;
 }
 
@@ -1025,12 +1030,13 @@ static void ble_worker(void *p1, void *p2, void *p3)
 	LOG_INF("Type 'auracast help' to get started...");
 
 	while (1) {
-		struct startup_params *p_msg =
-			(struct startup_params *)k_queue_get(&ble_cmd_queue, K_FOREVER);
+		struct ble_cmd *p_cmd = (struct ble_cmd *)k_queue_get(&ble_cmd_queue, K_FOREVER);
 
-		if (!p_msg) {
+		if (!p_cmd) {
 			continue;
 		}
+
+		struct startup_params *p_msg = &p_cmd->params;
 
 		switch (p_msg->cmd) {
 		case COMMAND_SOURCE:
@@ -1056,7 +1062,7 @@ static void ble_worker(void *p1, void *p2, void *p3)
 			break;
 		}
 
-		free(p_msg);
+		free(p_cmd);
 	}
 }
 
