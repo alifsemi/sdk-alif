@@ -943,20 +943,30 @@ int auracast_codec_config_from_name(const char *codec, uint32_t *octets_per_fram
 		*frame_duration_us = 10000;
 		*octets_per_frame = 130;
 #endif
-	} else if (strncmp(codec, "48_", 3) == 0) {
-		const uint8_t octets_map[] = {75, 100, 90, 120, 117, 155};
-		uint_fast8_t preset = codec[3] - '0';
-
-		if (codec[3] == '\0' || codec[4] != '\0' || preset < 1 ||
-		    preset > ARRAY_SIZE(octets_map)) {
-			return -EINVAL;
-		}
-
-		preset -= 1U; /* convert to 0-based index */
-
+	} else if (strcmp(codec, "48_1") == 0) {
 		*frame_rate_hz = 48000;
-		*frame_duration_us = (preset & 1) ? 7500 : 10000;
-		*octets_per_frame = octets_map[preset];
+		*frame_duration_us = 7500;
+		*octets_per_frame = 75;
+	} else if (strcmp(codec, "48_2") == 0) {
+		*frame_rate_hz = 48000;
+		*frame_duration_us = 10000;
+		*octets_per_frame = 100;
+	} else if (strcmp(codec, "48_3") == 0) {
+		*frame_rate_hz = 48000;
+		*frame_duration_us = 7500;
+		*octets_per_frame = 90;
+	} else if (strcmp(codec, "48_4") == 0) {
+		*frame_rate_hz = 48000;
+		*frame_duration_us = 10000;
+		*octets_per_frame = 120;
+	} else if (strcmp(codec, "48_5") == 0) {
+		*frame_rate_hz = 48000;
+		*frame_duration_us = 7500;
+		*octets_per_frame = 117;
+	} else if (strcmp(codec, "48_6") == 0) {
+		*frame_rate_hz = 48000;
+		*frame_duration_us = 10000;
+		*octets_per_frame = 155;
 	} else {
 		return -EINVAL;
 	}
