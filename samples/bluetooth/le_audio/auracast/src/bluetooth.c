@@ -1088,11 +1088,22 @@ int configure_bluetooth(void)
 #endif
 
 #if defined(CONFIG_AURACAST_AUTOSTART_CMD) && CONFIG_SHELL
-	k_sleep(K_MSEC(100));
-
 	if (strlen(CONFIG_AURACAST_AUTOSTART_CMD)) {
+		int err = -ENOEXEC;
+
 		LOG_INF("Auto-starting Auracast role: %s", CONFIG_AURACAST_AUTOSTART_CMD);
-		shell_execute_cmd(shell_backend_uart_get_ptr(), CONFIG_AURACAST_AUTOSTART_CMD);
+
+		/* shell_execute_cmd() gives up with -ENOEXEC when the shell thread holds
+		 * its output mutex for over 50 ms, as it does while flushing the boot log.
+		 */
+		for (int i = 0; i < 20 && err == -ENOEXEC; i++) {
+			k_sleep(K_MSEC(100));
+			err = shell_execute_cmd(shell_backend_uart_get_ptr(),
+						CONFIG_AURACAST_AUTOSTART_CMD);
+		}
+		if (err) {
+			LOG_ERR("Auto-start command failed, err %d", err);
+		}
 	}
 #endif
 
