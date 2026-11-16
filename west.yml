@@ -73,6 +73,10 @@ manifest:
       path: bootloader/mcuboot
       revision: 346f7374ff4467e40b5594658f8ac67a5e9813c9
 
+    - name: trusted-firmware-m_alif
+      revision: 79bac6658f60e8a35b3747cfba81f2fe97caded5
+      path: modules/tee/tf-m/trusted-firmware-m
+
     - name: cmsis_alif
       revision: 85f6b92af0f6ac72594d391f895c45cc30847e41
       path: modules/hal/cmsis
