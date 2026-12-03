@@ -28,7 +28,7 @@ manifest:
 
     - name: zephyr
       repo-path: zephyr_alif
-      revision: 7b7cb6cdae28b8dd4e436e96d3739c8a808fa566
+      revision: 0846f2ab43d99951d269923bc5a2a69211534afc
       import:
         # In addition to the zephyr repository itself,
         # Alif SDK fetches the needed projects
