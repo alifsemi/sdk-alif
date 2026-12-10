@@ -360,7 +360,11 @@ static int app_board_early_init(void)
 #endif
 
 	/* Enable HFOSC (38.4 MHz) and CFG (100 MHz) clock. */
-	sys_set_bits(CGU_CLK_ENA, BIT(21) | BIT(23));
+#if defined(CONFIG_ENSEMBLE_GEN2)
+	sys_set_bits(CGU_CLK_ENA, BIT(23) | BIT(7));
+#else
+	sys_set_bits(CGU_CLK_ENA, BIT(23) | BIT(21));
+#endif
 
 	return 0;
 }
