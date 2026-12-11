@@ -1,0 +1,215 @@
+/* Copyright (C) Alif Semiconductor - All Rights Reserved.
+ * Use, distribution and modification of this code is permitted under the
+ * terms stated in the Alif Semiconductor Software License Agreement
+ *
+ * You should have received a copy of the Alif Semiconductor Software
+ * License Agreement with this file. If not, please write to:
+ * contact@alifsemi.com, or visit: https://alifsemi.com/license
+ *
+ */
+
+#include <dt-bindings/i2c/i2c.h>
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/video/video-interfaces.h>
+
+#define IDLE_SCALED_CLOCK      ALIF_SCALED_FREQ_RC_ACTIVE_9_6_MHZ
+
+/ {
+	aliases {
+		camera = &ov5640;
+		cpu-clk-low = &pstate_low;
+		cpu-clk-high = &pstate_high;
+	};
+
+	performance-states {
+		pstate_pll_160: pstate-pll-160 {
+			status = "disabled";
+		};
+
+		/* 9.6 MHz RTSS HE clock while idle between captures */
+		pstate_low: pstate-low {
+			compatible = "alif,rtss-pstate";
+			status = "okay";
+			load-threshold = <0>;
+			clk-src = "hfrc";
+			cpu-clk-freq = <ALIF_CLOCK_FREQ_76_8_RC_MHZ>;
+			scaled-clk-freq = <IDLE_SCALED_CLOCK>;
+		};
+
+		/* Use 76.8MHz RTSS HE Clock when picture is being captured */
+		pstate_high: pstate-high {
+			compatible = "alif,rtss-pstate";
+			status = "okay";
+			load-threshold = <0>;
+			clk-src = "hfrc";
+			cpu-clk-freq = <ALIF_CLOCK_FREQ_76_8_RC_MHZ>;
+			scaled-clk-freq = <ALIF_SCALED_FREQ_RC_ACTIVE_76_8_MHZ>;
+		};
+	};
+};
+
+&aipm_run_default {
+	clk-src         = "hfrc";
+	cpu-clk-freq    = <ALIF_CLOCK_FREQ_76_8_RC_MHZ>;
+	scaled-clk-freq = <ALIF_SCALED_FREQ_RC_ACTIVE_76_8_MHZ>;
+	ip-clock-gating = <(ALIF_IP_CLK_GATE_MIPI_DSI_MASK | ALIF_IP_CLK_GATE_MIPI_CSI_MASK |
+			    ALIF_IP_CLK_GATE_CAMERA_MASK)>;
+	phy-pwr-gating  = <(ALIF_PHY_GATE_LDO_MASK | ALIF_PHY_GATE_MIPI_TX_DPHY_MASK |
+			    ALIF_PHY_GATE_MIPI_RX_DPHY_MASK | ALIF_PHY_GATE_MIPI_PLL_DPHY_MASK)>;
+	aipm-power-domains = <(ALIF_PD_SSE700_AON_MASK | ALIF_PD_SYST_MASK)>;
+};
+
+/*
+ * Deep sleep between captures. The HE core boots from MRAM, which cannot use
+ * S2RAM (only TCM boot retains RAM), so the SoC enters SOFT_OFF and LPGPIO0
+ * wakes it with a reset. main.c keeps the state locked until the capture and
+ * the low-clock hold are done.
+ */
+&subsys_off {
+	min-residency-us = <8000000>;
+	status = "okay";
+};
+
+&aipm_off {
+	status = "okay";
+};
+
+&off_profile_soft_off {
+	status = "okay";
+	wakeup-events = <ALIF_WE_LPGPIO0>;
+	ewic-cfg      = <ALIF_EWIC_VBAT_GPIO>;
+};
+
+/*
+ * DTCM is 1536K (0x20000000..0x20180000), split at 0x200C0000:
+ *
+ *   [0x20000000 .. 0x200C0000)  768K  Zephyr core (.data/.bss/heap/stacks)
+ *   [0x200C0000 .. 0x20180000)  768K  NON_SECURE0 (this node): the video
+ *                                     capture pool (camera DMA target),
+ *                                     .alif_ns section (soc/.../alif_ns.ld)
+ *
+ * The video pool must live in NON_SECURE0, so growing the capture buffer means
+ * growing this region.
+ *
+ * CRITICAL: the base AND size must be aligned to the DTCM TGU block size.
+ * At boot sau_tcm_ns_setup() (modules/hal/alif) marks this region non-secure
+ * in BOTH the SAU (exact, 32-byte granular) and the TGU (whole DTCM blocks,
+ * via integer division - see tgu.c). If the base is not block-aligned the
+ * TGU marks the partial block below it non-secure while the SAU keeps it
+ * secure; any secure access into that window then faults (BusFault/MemManage).
+ * The DTCM TGU block on B1/E1C is 128K; 0x200C0000 is 768K (6*128K) from the
+ * DTCM base, which is block-aligned. Do not give this an unaligned base.
+ *
+ * Keep in sync with CONFIG_VIDEO_BUFFER_POOL_SZ_MAX (prj.conf) and
+ * JPEG_CAPTURE_MAX_BYTES (main.c).
+ */
+&ns {
+	status = "okay";
+	reg = <0x200c0000 DT_SIZE_K(768)>;
+};
+
+/*
+ * Override gpio1 pinctrl to exclude P1_0 (JTAG_TMS), P1_1 (JTAG_TDI) and
+ * P1_2 (JTAG_TDO) which are connected to the JTAG debug connector on the
+ * B1/E1C SK board. The default pinctrl_gpio1 covers the full port and
+ * would remux those pads to GPIO, breaking the debug interface.
+ */
+&pinctrl {
+	pinctrl_gpio1_video: pinctrl_gpio1_video {
+		group0 {
+			pinmux = <PIN_P1_3__GPIO>,
+				 <PIN_P1_4__GPIO>,
+				 <PIN_P1_5__GPIO>,
+				 <PIN_P1_6__GPIO>,
+				 <PIN_P1_7__GPIO>;
+			read-enable = <0x1>;
+		};
+	};
+};
+
+&gpio1 {
+	pinctrl-0 = <&pinctrl_gpio1_video>;
+	status = "okay";
+};
+
+/*
+ * LPGPIO0 (P15_0) is the capture trigger. On the E1C and B1 StartKits it is
+ * the SW2 push button, which pulls the pin to ground and has no external
+ * pull-up, so the pad pull-up is enabled. LPGPIO1 (P15_1) is the OV5640 reset
+ * and keeps its default pad configuration.
+ */
+&pinctrl {
+	pinctrl_lpgpio_trigger: pinctrl_lpgpio_trigger {
+		group0 {
+			pinmux = <PIN_P15_0__LPGPIO>;
+			read-enable = <0x1>;
+			driver-state-control = <1>;
+		};
+	};
+};
+
+&lpgpio {
+	pinctrl-0 = <&pinctrl_lpgpio_trigger>;
+	pinctrl-names = "default";
+	status = "okay";
+};
+
+/ {
+	zephyr,user {
+		capture-trigger-gpios = <&lpgpio 0 GPIO_ACTIVE_LOW>;
+	};
+};
+
+&i2c1 {
+	status = "okay";
+	clock-frequency = <I2C_BITRATE_FAST>;
+
+	ov5640: ov5640@3c {
+		compatible = "ovti,ov5640";
+		reg = <0x3c>;
+		status = "okay";
+		reset-gpios = <&lpgpio 1 GPIO_ACTIVE_LOW>;
+		powerdown-gpios = <&gpio1 3 GPIO_ACTIVE_HIGH>;
+
+		port {
+			ov5640_ep_out: endpoint {
+				bus-type = <VIDEO_BUS_TYPE_PARALLEL>;
+				remote-endpoint-label = "lpcam_ep_in";
+			};
+		};
+
+		zephyr,deferred-init;
+	};
+
+	zephyr,deferred-init;
+};
+
+&lpcam {
+	status = "okay";
+	cpi-interface = "parallel";
+
+	ports {
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		/* Camera Input Endpoint. For LP-CAM it is only camera */
+		port@0 {
+			reg = <0>;
+
+			lpcam_ep_in: endpoint {
+				remote-endpoint-label = "ov5640_ep_out";
+			};
+		};
+
+		/* Video buffer output endpoint. */
+		port@1 {
+			reg = <1>;
+
+			cam_mem_ep_out: endpoint {
+				remote-endpoint-label = "application";
+			};
+		};
+	};
+
+	zephyr,deferred-init;
+};
