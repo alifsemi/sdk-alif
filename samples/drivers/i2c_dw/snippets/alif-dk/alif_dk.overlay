@@ -25,3 +25,13 @@
 &i2c1 {
 	status = "okay";
 };
+
+/* i2c0 bus recovery (scl-gpio / sda-gpio on gpio3) */
+&gpio3 {
+	status = "okay";
+};
+
+/* i2c1 bus recovery (scl-gpio / sda-gpio on gpio7) */
+&gpio7 {
+	status = "okay";
+};
