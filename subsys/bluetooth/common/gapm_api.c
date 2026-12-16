@@ -143,7 +143,9 @@ static uint16_t bt_gapm_device_name_set(const char *name, size_t name_len)
 		LOG_ERR("Failed to set device name, error: %u", rc);
 		return rc;
 	}
-	k_sem_take(&gapm_sem, K_FOREVER);
+	if (k_sem_take(&gapm_sem, K_SECONDS(2))) {
+		return GAP_ERR_TIMEOUT;
+	}
 
 	return gapm_status;
 }
@@ -403,7 +405,9 @@ uint16_t bt_gapm_init(const gapm_config_t *p_cfg, gapm_user_cb_t *p_cbs, const c
 		return rc;
 	}
 	/* Wait process complete */
-	k_sem_take(&gapm_sem, K_FOREVER);
+	if (k_sem_take(&gapm_sem, K_SECONDS(2))) {
+		return GAP_ERR_TIMEOUT;
+	}
 	if (gapm_status) {
 		return gapm_status;
 	}
@@ -468,8 +472,11 @@ uint16_t bt_gapm_le_create_advertisement_service(enum gapm_le_own_addr addrstype
 	alif_ble_mutex_unlock();
 	if (err) {
 		LOG_ERR("Error %u creating advertising activity", err);
+		return err;
 	}
-	k_sem_take(&gapm_sem, K_FOREVER);
+	if (k_sem_take(&gapm_sem, K_SECONDS(2))) {
+		return GAP_ERR_TIMEOUT;
+	}
 
 	*adv_index = adv_actv_idx;
 
@@ -493,9 +500,12 @@ uint16_t bt_gapm_advertiment_data_set(uint8_t adv_index)
 	alif_ble_mutex_unlock();
 	if (err) {
 		LOG_ERR("Error %u creating advertising activity", err);
+		return err;
 	}
 
-	k_sem_take(&gapm_sem, K_FOREVER);
+	if (k_sem_take(&gapm_sem, K_SECONDS(2))) {
+		return GAP_ERR_TIMEOUT;
+	}
 	return gapm_status;
 }
 
@@ -519,7 +529,9 @@ uint16_t bt_gapm_scan_response_set(uint8_t adv_index)
 		return rc;
 	}
 
-	k_sem_take(&gapm_sem, K_FOREVER);
+	if (k_sem_take(&gapm_sem, K_SECONDS(2))) {
+		return GAP_ERR_TIMEOUT;
+	}
 
 	return gapm_status;
 }
@@ -543,7 +555,9 @@ uint16_t bt_gapm_advertisement_start(uint8_t adv_index)
 		LOG_ERR("Failed to start advertising, error: %d", rc);
 		return rc;
 	}
-	k_sem_take(&gapm_sem, K_FOREVER);
+	if (k_sem_take(&gapm_sem, K_SECONDS(2))) {
+		return GAP_ERR_TIMEOUT;
+	}
 
 	return gapm_status;
 }
