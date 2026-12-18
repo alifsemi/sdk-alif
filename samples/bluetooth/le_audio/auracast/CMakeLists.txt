@@ -29,4 +29,8 @@ add_subdirectory(auracast_source/)
 add_subdirectory(auracast_sink/)
 add_subdirectory(auracast_scan_delegator/)
 
+# main.cpp includes KwsMain.h, which stubs kws_initialize() when
+# CONFIG_TENSORFLOW_LITE_MICRO is off. The kws subdirectory adds that
+# header path only when it is on.
+target_include_directories(app PRIVATE kws)
 add_subdirectory_ifdef(CONFIG_TENSORFLOW_LITE_MICRO kws)
