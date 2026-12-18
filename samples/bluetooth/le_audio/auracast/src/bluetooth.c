@@ -892,86 +892,54 @@ int fill_auracast_encryption_key(gaf_bcast_code_t *const p_code)
 	return passwd_len;
 }
 
+struct bap_codec_setting {
+	const char *name;
+	uint32_t frame_rate_hz;
+	uint32_t frame_duration_us;
+	uint32_t octets_per_frame;
+};
+
+/* BAP v1.0.1, Table 3.12: codec configuration settings */
+static const struct bap_codec_setting bap_codec_settings[] = {
+	{"8_1",    8000,  7500,  26},
+	{"8_2",    8000,  10000, 30},
+	{"16_1",   16000, 7500,  30},
+	{"16_2",   16000, 10000, 40},
+	{"24_1",   24000, 7500,  45},
+	{"24_2",   24000, 10000, 60},
+	{"32_1",   32000, 7500,  60},
+	{"32_2",   32000, 10000, 80},
+#if CODEC_44khz_SUPPORT_ENABLED
+	/* 44.1 kHz is not fully functional and need to be fixed */
+	{"441_1",  44100, 7500,  97},
+	{"441_2",  44100, 10000, 130},
+#endif
+	{"48_1",   48000, 7500,  75},
+	{"48_2",   48000, 10000, 100},
+	{"48_3",   48000, 7500,  90},
+	{"48_4",   48000, 10000, 120},
+	{"48_5",   48000, 7500,  117},
+	{"48_6",   48000, 10000, 155},
+};
+
 int auracast_codec_config_from_name(const char *codec, uint32_t *octets_per_frame,
 				    uint32_t *frame_rate_hz, uint32_t *frame_duration_us)
 {
-	if (codec == NULL || codec[0] == '\0' || octets_per_frame == NULL ||
-	    frame_rate_hz == NULL || frame_duration_us == NULL) {
+	if (codec == NULL || octets_per_frame == NULL || frame_rate_hz == NULL ||
+	    frame_duration_us == NULL) {
 		return -EINVAL;
 	}
 
-	if (strcmp(codec, "8_1") == 0) {
-		*frame_rate_hz = 8000;
-		*frame_duration_us = 7500;
-		*octets_per_frame = 26;
-	} else if (strcmp(codec, "8_2") == 0) {
-		*frame_rate_hz = 8000;
-		*frame_duration_us = 10000;
-		*octets_per_frame = 30;
-	} else if (strcmp(codec, "16_1") == 0) {
-		*frame_rate_hz = 16000;
-		*frame_duration_us = 7500;
-		*octets_per_frame = 30;
-	} else if (strcmp(codec, "16_2") == 0) {
-		*frame_rate_hz = 16000;
-		*frame_duration_us = 10000;
-		*octets_per_frame = 40;
-	} else if (strcmp(codec, "24_1") == 0) {
-		*frame_rate_hz = 24000;
-		*frame_duration_us = 7500;
-		*octets_per_frame = 45;
-	} else if (strcmp(codec, "24_2") == 0) {
-		*frame_rate_hz = 24000;
-		*frame_duration_us = 10000;
-		*octets_per_frame = 60;
-	} else if (strcmp(codec, "32_1") == 0) {
-		*frame_rate_hz = 32000;
-		*frame_duration_us = 7500;
-		*octets_per_frame = 60;
-	} else if (strcmp(codec, "32_2") == 0) {
-		*frame_rate_hz = 32000;
-		*frame_duration_us = 10000;
-		*octets_per_frame = 80;
-#if CODEC_44khz_SUPPORT_ENABLED
-	/* 44.1 kHz is not fully functional and need to be fixed */
-	} else if (strcmp(codec, "441_1") == 0) {
-		*frame_rate_hz = 44100;
-		*frame_duration_us = 7500;
-		*octets_per_frame = 97;
-	} else if (strcmp(codec, "441_2") == 0) {
-		*frame_rate_hz = 44100;
-		*frame_duration_us = 10000;
-		*octets_per_frame = 130;
-#endif
-	} else if (strcmp(codec, "48_1") == 0) {
-		*frame_rate_hz = 48000;
-		*frame_duration_us = 7500;
-		*octets_per_frame = 75;
-	} else if (strcmp(codec, "48_2") == 0) {
-		*frame_rate_hz = 48000;
-		*frame_duration_us = 10000;
-		*octets_per_frame = 100;
-	} else if (strcmp(codec, "48_3") == 0) {
-		*frame_rate_hz = 48000;
-		*frame_duration_us = 7500;
-		*octets_per_frame = 90;
-	} else if (strcmp(codec, "48_4") == 0) {
-		*frame_rate_hz = 48000;
-		*frame_duration_us = 10000;
-		*octets_per_frame = 120;
-	} else if (strcmp(codec, "48_5") == 0) {
-		*frame_rate_hz = 48000;
-		*frame_duration_us = 7500;
-		*octets_per_frame = 117;
-	} else if (strcmp(codec, "48_6") == 0) {
-		*frame_rate_hz = 48000;
-		*frame_duration_us = 10000;
-		*octets_per_frame = 155;
-	} else {
-		return -EINVAL;
+	ARRAY_FOR_EACH_PTR(bap_codec_settings, setting) {
+		if (strcmp(codec, setting->name) == 0) {
+			*frame_rate_hz = setting->frame_rate_hz;
+			*frame_duration_us = setting->frame_duration_us;
+			*octets_per_frame = setting->octets_per_frame;
+			return 0;
+		}
 	}
 
-	return 0;
+	return -EINVAL;
 }
 
 K_QUEUE_DEFINE(ble_cmd_queue);
