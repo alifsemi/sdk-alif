@@ -14,7 +14,9 @@ config ETHOS_U_AXI0_ONLY
 config MODEL_IN_EXT_FLASH
 	bool "Put ML model to external flash"
 	select FLASH
+	select FLASH_EX_OP_ENABLED
 	select ALIF_OSPI_FLASH_XIP
+	select ALIF_OSPI_FLASH_XIP_FORCE_ON_INIT
 	help
 		Initialize OSPI controller to XIP mode. Initialize the onboard flash device. 
 		Link ML model data to external flash address space.

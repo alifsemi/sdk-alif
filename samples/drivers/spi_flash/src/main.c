@@ -3,20 +3,23 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 #include <zephyr/device.h>
 #include <zephyr/devicetree.h>
 #include <zephyr/drivers/flash.h>
+#include <zephyr/drivers/flash/alif_flash_api_extensions.h>
 #include <zephyr/kernel.h>
 
 #define SPI_FLASH_TEST_REGION_OFFSET 0x0
 #define SPI_FLASH_SECTOR_SIZE        4096
 #define BUFF_SIZE                    1024
+#define TEST_PATTERN(i)              ((uint8_t)(i))
 
-#ifdef CONFIG_ALIF_OSPI_FLASH_XIP
 #define XIP_IMAGE_BASE DT_PROP_BY_IDX(DT_PARENT(DT_ALIAS(spi_flash0)), xip_base_address, 0)
 
+#ifdef CONFIG_ALIF_OSPI_FLASH_BOOT_XIP_IMAGE
 FUNC_NORETURN static void boot_xip_image(void)
 {
 	uint32_t image_base = XIP_IMAGE_BASE;
@@ -158,7 +161,7 @@ void multi_page_test(const struct device *flash_dev)
 	}
 
 	for (i = 0; i < BUFF_SIZE; i++) {
-		w_buf[i] = i % 256;
+		w_buf[i] = TEST_PATTERN(i);
 	}
 
 	printf("\nTest 3: Flash write\n");
@@ -343,44 +346,52 @@ void multi_sector_test(const struct device *flash_dev)
 	}
 }
 
-void xip_test(const struct device *flash_dev)
+#if defined(CONFIG_ALIF_OSPI_FLASH_XIP) && !defined(CONFIG_ALIF_OSPI_FLASH_BOOT_XIP_IMAGE)
+static int xip_test(const struct device *flash_dev)
 {
-	uint8_t i;
-	uint32_t xip_r[64] = {0}, fls_r[64] = {0}, cnt;
-	uint32_t *ptr = (uint32_t *)DT_PROP_BY_IDX(DT_PARENT(DT_ALIAS(spi_flash0)),
-						xip_base_address, 0);
-	int32_t rc, e_count = 0;
+	const uintptr_t base = XIP_IMAGE_BASE + SPI_FLASH_TEST_REGION_OFFSET;
+	uint8_t mapped[BUFF_SIZE] __aligned(4);
+	uint8_t indirect[BUFF_SIZE] __aligned(4);
+	int rc;
 
-	printf("\nTest 5: XiP Read\n");
+	printf("\nTest 5: XiP read\n");
 
-	memcpy(xip_r, ptr, sizeof(xip_r));
-
-	printf("Content Read from OSPI Flash in XiP Mode successfully\n\n");
-
-	cnt = ARRAY_SIZE(xip_r);
-
-	printf("Read from Flash cmd while XiP Mode turnned on\n\n");
-
-	rc = flash_read(flash_dev, SPI_FLASH_TEST_REGION_OFFSET,
-				fls_r, cnt * sizeof(uint32_t));
+	rc = flash_ex_op(flash_dev, FLASH_ALIF_EX_OP_XIP_ENABLE, 0, NULL);
 	if (rc != 0) {
-		printf("Flash read failed! %d\n", rc);
-		return;
+		printf("XiP enable failed: %d\n", rc);
+		return rc;
 	}
 
-	for (i = 0; i < cnt; i++)
-		if (fls_r[i] != xip_r[i]) {
-			e_count++;
+	memcpy(mapped, (const void *)base, sizeof(mapped));
+	__DSB();
+
+	rc = flash_ex_op(flash_dev, FLASH_ALIF_EX_OP_XIP_DISABLE, 0, NULL);
+	if (rc != 0) {
+		printf("XiP disable failed: %d\n", rc);
+		return rc;
+	}
+
+	/* Verify indirect access after releasing XiP. */
+	rc = flash_read(flash_dev, SPI_FLASH_TEST_REGION_OFFSET, indirect, sizeof(indirect));
+	if (rc != 0) {
+		printf("Indirect read after XiP failed: %d\n", rc);
+		return rc;
+	}
+
+	for (size_t i = 0; i < sizeof(mapped); i++) {
+		uint8_t expected = TEST_PATTERN(i);
+
+		if (mapped[i] != expected || indirect[i] != expected) {
+			printf("Byte %zu: expected %02x, XiP %02x, indirect %02x\n",
+			       i, expected, mapped[i], indirect[i]);
+			return -EIO;
 		}
-
-	if (!e_count) {
-		printf("XiP Read Test Succceeded !!\n\n");
-	} else {
-		printf("XiP Test Failed !"
-			" contents are NOT Matching : Err Count [%d]!!!\n", e_count);
 	}
-}
 
+	printf("XiP and indirect reads matched all %zu bytes.\n", sizeof(mapped));
+	return 0;
+}
+#endif
 
 int main(void)
 {
@@ -407,11 +418,16 @@ int main(void)
 	printf("* Total Size in MB: %d\n",
 	       (flash_param->num_of_sector * flash_param->sector_size) / (1024 * 1024));
 
-#if defined(CONFIG_ALIF_OSPI_FLASH_XIP) && defined(CONFIG_ALIF_OSPI_FLASH_BOOT_XIP_IMAGE)
-	boot_xip_image();
-	CODE_UNREACHABLE;
-#endif
+#ifdef CONFIG_ALIF_OSPI_FLASH_BOOT_XIP_IMAGE
+	/* Keep XiP enabled while executing the mapped image. */
+	int rc = flash_ex_op(flash_dev, FLASH_ALIF_EX_OP_XIP_ENABLE, 0, NULL);
 
+	if (rc != 0) {
+		printf("XiP enable failed: %d\n", rc);
+		return rc;
+	}
+	boot_xip_image();
+#else
 	/*Current RW support only on 16 DFS */
 	single_sector_test(flash_dev);
 
@@ -425,8 +441,9 @@ int main(void)
 	multi_sector_test(flash_dev);
 
 #ifdef CONFIG_ALIF_OSPI_FLASH_XIP
-	xip_test(flash_dev);
-#endif
-
+	return xip_test(flash_dev);
+#else
 	return 0;
+#endif
+#endif
 }

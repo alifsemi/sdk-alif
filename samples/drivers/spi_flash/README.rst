@@ -29,13 +29,59 @@ Building and Running
    :gen-args: -S ospi-flash
    :compact:
 
+Runtime XiP read verification
+*****************************
+
+.. warning::
+
+   The default test sequence erases the entire external flash. Use a spare
+   device or back up its contents before running the sample.
+
+Test 5 uses the 1024-byte pattern written by Test 3. It enables XiP, copies the
+mapped data, disables XiP and reads the same region with ``flash_read()``.
+Both reads must match the pattern. A mismatch reports the first failing byte.
+
+Runtime XiP configuration
+=========================
+
+Both IS25WX and MX66UW start in indirect mode by default. The sample enables both
+options below in ``prj.conf`` by default. The first enables Zephyr's
+``flash_ex_op()`` interface. The second makes the Alif XiP operations
+available through that interface.
+
+.. list-table:: Configuration for the flash tests
+   :header-rows: 1
+
+   * - ``CONFIG_FLASH_EX_OP_ENABLED``
+     - ``CONFIG_ALIF_OSPI_FLASH_XIP``
+     - Behaviour
+   * - ``n``
+     - ``n``
+     - Run the indirect flash tests only.
+   * - ``y``
+     - ``n``
+     - Skip Test 5. XiP requests return ``-ENOTSUP``.
+   * - ``y``
+     - ``y``
+     - Run the indirect flash tests and Test 5.
+   * - ``n``
+     - ``y``
+     - Invalid combination. XiP depends on the extended flash interface.
+
+Test 5 calls ``flash_ex_op()`` with ``FLASH_ALIF_EX_OP_XIP_ENABLE`` to
+acquire exclusive access. Start mapped reads only after this call succeeds.
+Once all mapped reads finish, call ``FLASH_ALIF_EX_OP_XIP_DISABLE`` through
+the same interface before using indirect operations again. If disabling
+XiP fails, the driver retains exclusive access so the caller can retry.
+
 Boot XiP Image from Flash
 *************************
 
-To boot an image from OSPI Flash using XiP mode, enable both configurations:
+To boot an image from OSPI Flash using XiP mode, enable these configurations:
 
 .. code-block:: cfg
 
+   CONFIG_FLASH_EX_OP_ENABLED=y
    CONFIG_ALIF_OSPI_FLASH_XIP=y
    CONFIG_ALIF_OSPI_FLASH_BOOT_XIP_IMAGE=y
 
@@ -100,3 +146,5 @@ Sample Output
 
 	Multi-Sector Erase Test Succeeded !
 
+	Test 5: XiP read
+	XiP and indirect reads matched all 1024 bytes.
