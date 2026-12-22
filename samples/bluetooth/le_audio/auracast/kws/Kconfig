@@ -30,7 +30,9 @@ config ACTIVATION_BUF_SECTION
 config MODEL_IN_EXT_FLASH
 	bool "Put ML model to external flash"
 	select FLASH
+	select FLASH_EX_OP_ENABLED
 	select ALIF_OSPI_FLASH_XIP
+	select ALIF_OSPI_FLASH_XIP_FORCE_ON_INIT
 	help
 		Initialize OSPI controller to XIP mode. Initialize the onboard flash device. Link ML model data to external flash address space.
 		In addition to normal zephyr.bin output, ospi1.bin is generated. When enabled, the model memory section is set automatically (See BufAttributes.h)
