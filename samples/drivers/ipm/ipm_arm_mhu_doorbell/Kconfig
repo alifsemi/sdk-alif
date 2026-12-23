@@ -36,14 +36,28 @@ config A32_HE_R
 	  the RTSS-HE (M55) shared memory & doorbell initiator (counterpart
 	  to CONFIG_HE_A32_S).
 
+config HE_INLOOP
+	bool "Linux A32 pthread: RTSS-HE responder (pthread_m55_he_mhu0/1_inloop)"
+	help
+	  M55-HE in-loop for Linux pthread (TCM + shared SRAM).
+	  Use CONFIG_USE_MHU1 for MHU1.
+
+config HP_INLOOP
+	bool "Linux A32 pthread: RTSS-HP responder (pthread_m55_hp_mhu0/1_inloop)"
+	help
+	  M55-HP in-loop for Linux pthread (TCM + shared SRAM, same protocol as HE).
+	  Use CONFIG_USE_MHU1 for MHU1.
+
 endchoice
 
 config USE_MHU1
-	bool "Use MHU1 instead of MHU0 for inter-core communication"
+	bool "Use MHU1 instead of MHU0 (APSS in-loop)"
+	depends on HE_INLOOP || HP_INLOOP
 	default n
 	help
-	  Select MHU1 channel for communication between M55 cores.
-	  Default is MHU0.
+	  HE: build he_mhu1_inloop.c / pthread_m55_he_mhu1_inloop.
+	  HP: build hp_mhu1_inloop.c / pthread_m55_hp_mhu1_inloop.
+	  Default is MHU0 (he_mhu_inloop.c / hp_mhu_inloop.c).
 
 source "Kconfig.zephyr"
 

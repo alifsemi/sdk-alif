@@ -7,4 +7,15 @@
  * contact@alifsemi.com, or visit: https://alifsemi.com/license
  *
  */
-#include "alif_ensemble_dk.overlay"
+
+/{
+	chosen {
+		zephyr,console = &uart4;
+		zephyr,shell-uart = &uart4;
+		zephyr,uart-mcumgr = &uart4;
+	};
+};
+
+&uart4 {
+	status = "okay";
+};

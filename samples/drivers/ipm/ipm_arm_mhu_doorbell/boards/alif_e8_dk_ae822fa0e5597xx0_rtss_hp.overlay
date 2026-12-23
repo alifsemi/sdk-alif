@@ -6,5 +6,18 @@
  * License Agreement with this file. If not, please write to:
  * contact@alifsemi.com, or visit: https://alifsemi.com/license
  *
+ * E8 RTSS-HP Linux in-loop: apssmhu0/1 aliases are on the board DTS
+ * (rtssapss_rtsshp_mhu0_*). Do not include alif_ensemble_dk.overlay here.
  */
-#include "alif_ensemble_dk.overlay"
+
+/{
+	chosen {
+		zephyr,console = &uart4;
+		zephyr,shell-uart = &uart4;
+		zephyr,uart-mcumgr = &uart4;
+	};
+};
+
+&uart4 {
+	status = "okay";
+};
